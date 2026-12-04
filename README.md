@@ -142,6 +142,66 @@ The device page has a **Dashboard** dropdown (`select.<device>_dashboard`) that 
 
 Choosing a dashboard that is not configured yet shows an error telling you which field to fill in. The dropdown always shows what is running, including dashboards started from actions, automations or the card, so it can be used in conditions. Saving the Configure dialog reloads the integration and stops the running dashboard; pick it again afterwards. The actions described below remain available for per-call options such as custom colors and one-off updates.
 
+#### Using the Dashboard selector in automations
+Set the dropdown with the standard `select.select_option` action. Use the option names exactly as the dropdown shows them, and your own entity ID from the device page.
+
+Moon phase at sunset, weather again in the morning:
+
+```yaml
+automation:
+  - alias: "Panel: moon at night"
+    triggers:
+      - trigger: sun
+        event: sunset
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Moon phase
+
+  - alias: "Panel: weather in the morning"
+    triggers:
+      - trigger: time
+        at: "06:00:00"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Weather
+```
+
+Show the CO2 gauge while the air is bad, but only if the panel is showing the weather, then switch back:
+
+```yaml
+automation:
+  - alias: "Panel: CO2 warning"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.living_room_co2
+        above: 1200
+    conditions:
+      - condition: state
+        entity_id: select.idm_123456_dashboard
+        state: Weather
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: CO2 gauge
+      - wait_for_trigger:
+          - trigger: numeric_state
+            entity_id: sensor.living_room_co2
+            below: 900
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Weather
+```
+
 ### Text Control
 Control the scrolling text on your device using the `Display Text` entity.
 - **Entity**: `text.<device>_display_text`
