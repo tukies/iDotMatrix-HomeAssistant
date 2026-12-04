@@ -13,9 +13,18 @@ if TYPE_CHECKING:
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers import selector
 
 from .const import (
+    CONF_CO2_ENTITY,
+    CONF_COOL_ENTITY,
     CONF_DISPLAY_MODE,
+    CONF_GIF_INTERVAL,
+    CONF_GIF_PATH,
+    CONF_HEAT_ENTITY,
+    CONF_POWER_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_WEATHER_ENTITY,
     DEFAULT_NAME,
     DISPLAY_MODE_DESIGN,
     DISPLAY_MODE_OPTIONS,
@@ -142,12 +151,36 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        current = self.config_entry.options.get(CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN)
+        options = self.config_entry.options
+        current = options.get(CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN)
+
+        def optional(key):
+            # suggested_value (not default) lets the user clear a field again
+            return vol.Optional(key, description={"suggested_value": options.get(key)})
+
+        def entity(domain):
+            return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
+
         schema = vol.Schema(
             {
                 vol.Required(CONF_DISPLAY_MODE, default=current): vol.In(
                     DISPLAY_MODE_OPTIONS
-                )
+                ),
+                optional(CONF_WEATHER_ENTITY): entity("weather"),
+                optional(CONF_CO2_ENTITY): entity("sensor"),
+                optional(CONF_POWER_ENTITY): entity("sensor"),
+                optional(CONF_HEAT_ENTITY): entity("climate"),
+                optional(CONF_COOL_ENTITY): entity("climate"),
+                optional(CONF_PRICE_ENTITY): entity("sensor"),
+                optional(CONF_GIF_PATH): selector.TextSelector(),
+                vol.Optional(
+                    CONF_GIF_INTERVAL, default=options.get(CONF_GIF_INTERVAL, 5)
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1, max=255, step=1, unit_of_measurement="s",
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
             }
         )
 

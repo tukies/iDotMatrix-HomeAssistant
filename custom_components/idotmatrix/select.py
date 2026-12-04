@@ -11,6 +11,8 @@ from .const import (
     ANIMATION_MODES,
     COLOR_MODES,
     CONF_DISPLAY_MODE,
+    DASHBOARD_NONE,
+    DASHBOARD_OPTIONS,
     DISPLAY_MODE_DESIGN,
     DISPLAY_MODE_OPTIONS,
     DOMAIN,
@@ -52,6 +54,7 @@ async def async_setup_entry(
     async_add_entities([
         IDotMatrixClockFace(coordinator, entry),
         IDotMatrixDisplayMode(coordinator, entry),
+        IDotMatrixDashboard(coordinator, entry),
         IDotMatrixFont(coordinator, entry, fonts),
         IDotMatrixTextAnimation(coordinator, entry),
         IDotMatrixTextColorMode(coordinator, entry),
@@ -95,6 +98,40 @@ class IDotMatrixDisplayMode(IDotMatrixEntity, SelectEntity):
 
         self._attr_current_option = option
         self.async_write_ha_state()
+
+class IDotMatrixDashboard(IDotMatrixEntity, SelectEntity):
+    """Pick an animated dashboard straight from the device page.
+
+    The option shown always reflects what the coordinator is running, so it
+    also follows dashboards started from actions, automations or the card.
+    Sensors and the GIF folder come from the integration's Configure dialog.
+    """
+
+    _attr_icon = "mdi:view-dashboard"
+    _attr_name = "Dashboard"
+    _attr_options = list(DASHBOARD_OPTIONS.values())
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry)
+        self._key_by_label = {v: k for k, v in DASHBOARD_OPTIONS.items()}
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._mac}_dashboard"
+
+    @property
+    def current_option(self) -> str:
+        return DASHBOARD_OPTIONS.get(
+            self.coordinator.active_dashboard, DASHBOARD_OPTIONS[DASHBOARD_NONE]
+        )
+
+    async def async_select_option(self, option: str) -> None:
+        """Start the chosen dashboard, or stop them all for None."""
+        try:
+            await self.coordinator.async_select_dashboard(self._key_by_label[option])
+        finally:
+            self.async_write_ha_state()
+
 
 class IDotMatrixClockFormat(IDotMatrixEntity, SelectEntity):
     """Selector for Clock Format (12h/24h)."""

@@ -21,7 +21,21 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
-from .const import DOMAIN, CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN, DISPLAY_MODE_TEXT
+from .const import (
+    DOMAIN,
+    CONF_DISPLAY_MODE,
+    DISPLAY_MODE_DESIGN,
+    DISPLAY_MODE_TEXT,
+    CONF_WEATHER_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_CO2_ENTITY,
+    CONF_POWER_ENTITY,
+    CONF_HEAT_ENTITY,
+    CONF_COOL_ENTITY,
+    CONF_GIF_PATH,
+    CONF_GIF_INTERVAL,
+    DASHBOARD_NONE,
+)
 from .client.connectionManager import ConnectionManager
 from bleak.exc import BleakError
 from .client.modules.text import Text
@@ -972,6 +986,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         self._image_mode_active = False
         self._image_signature = None
         self._gif_cfg = {"path": path, "rotation_interval": rotation_interval}
+        self._notify_mode_changed()
 
         screen_size = int(self.text_settings.get("screen_size", 32))
         # Clamp interval to uint8 range
@@ -1291,7 +1306,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
     async def async_stop_gif_rotation(self) -> None:
         """Stop the current GIF rotation if running."""
         self._mode_generation += 1
-        self._gif_cfg = None
+        if self._gif_cfg is not None:
+            self._gif_cfg = None
+            self._notify_mode_changed()
         if self._gif_rotation_task is not None:
             self._gif_rotation_stop.set()
             self._gif_rotation_task.cancel()
@@ -1486,6 +1503,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._weather_cfg = cfg
+        self._notify_mode_changed()
         entities = [
             e
             for e in (
@@ -1549,7 +1567,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._weather_unsubs or self._weather_cfg:
             _LOGGER.debug("Weather mode stopped")
         self._weather_unsubs = []
-        self._weather_cfg = None
+        if self._weather_cfg is not None:
+            self._weather_cfg = None
+            self._notify_mode_changed()
         self._weather_signature = None
 
     # ------------------------------------------------------------------
@@ -1623,6 +1643,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._btc_cfg = cfg
+        self._notify_mode_changed()
         entities = [
             e for e in (cfg.get("price_entity"), cfg.get("change_entity")) if e
         ]
@@ -1661,7 +1682,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._btc_unsubs or self._btc_cfg:
             _LOGGER.debug("Bitcoin mode stopped")
         self._btc_unsubs = []
-        self._btc_cfg = None
+        if self._btc_cfg is not None:
+            self._btc_cfg = None
+            self._notify_mode_changed()
         self._btc_signature = None
 
     # ------------------------------------------------------------------
@@ -1722,6 +1745,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._co2_cfg = cfg
+        self._notify_mode_changed()
         entities = [e for e in (cfg.get("co2_entity"),) if e]
         if entities:
             _LOGGER.info(f"CO2 mode tracking entities: {entities}")
@@ -1757,7 +1781,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._co2_unsubs or self._co2_cfg:
             _LOGGER.debug("CO2 mode stopped")
         self._co2_unsubs = []
-        self._co2_cfg = None
+        if self._co2_cfg is not None:
+            self._co2_cfg = None
+            self._notify_mode_changed()
         self._co2_signature = None
 
     # ------------------------------------------------------------------
@@ -1824,6 +1850,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._power_cfg = cfg
+        self._notify_mode_changed()
         entities = [
             e for e in (cfg.get("power_entity"), cfg.get("heat_entity"),
                         cfg.get("cool_entity")) if e
@@ -1864,7 +1891,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._power_unsubs or self._power_cfg:
             _LOGGER.debug("Power mode stopped")
         self._power_unsubs = []
-        self._power_cfg = None
+        if self._power_cfg is not None:
+            self._power_cfg = None
+            self._notify_mode_changed()
         self._power_signature = None
 
     # ------------------------------------------------------------------
@@ -1926,6 +1955,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._thermostat_cfg = cfg
+        self._notify_mode_changed()
         entities = [
             e for e in (cfg.get("heat_entity"), cfg.get("cool_entity")) if e
         ]
@@ -1967,7 +1997,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._thermostat_unsubs or self._thermostat_cfg:
             _LOGGER.debug("Thermostat mode stopped")
         self._thermostat_unsubs = []
-        self._thermostat_cfg = None
+        if self._thermostat_cfg is not None:
+            self._thermostat_cfg = None
+            self._notify_mode_changed()
         self._thermostat_signature = None
 
     # ------------------------------------------------------------------
@@ -2082,6 +2114,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._sun_cfg = cfg
+        self._notify_mode_changed()
         # The countdown ticks once a minute; the signature check skips the
         # upload whenever nothing visible has changed.
         self._sun_unsub = async_track_time_change(
@@ -2102,7 +2135,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             self._sun_unsub = None
         if self._sun_cfg:
             _LOGGER.debug("Sun mode stopped")
-        self._sun_cfg = None
+        if self._sun_cfg is not None:
+            self._sun_cfg = None
+            self._notify_mode_changed()
         self._sun_signature = None
 
     # ------------------------------------------------------------------
@@ -2156,6 +2191,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._moon_cfg = cfg
+        self._notify_mode_changed()
         # The phase moves ~3% per day; an hourly check with the signature
         # guard uploads only when a visible value actually changes.
         self._moon_unsub = async_track_time_change(
@@ -2176,7 +2212,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             self._moon_unsub = None
         if self._moon_cfg:
             _LOGGER.debug("Moon mode stopped")
-        self._moon_cfg = None
+        if self._moon_cfg is not None:
+            self._moon_cfg = None
+            self._notify_mode_changed()
         self._moon_signature = None
 
     # ------------------------------------------------------------------
@@ -2199,6 +2237,112 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             if cfg:
                 return name, dict(cfg)
         return None
+
+    def _notify_mode_changed(self) -> None:
+        """Let entities (the Dashboard selector) see a mode start or stop."""
+        if not self._closing:
+            self.async_update_listeners()
+
+    @property
+    def active_dashboard(self) -> str:
+        """Key of the dashboard that is showing, or DASHBOARD_NONE.
+
+        While a temporary message is on screen this reports the dashboard
+        that will come back when it ends.
+        """
+        snapshot = self._message_prev if self._message_cfg else self._snapshot_mode()
+        if not snapshot:
+            return DASHBOARD_NONE
+        name, cfg = snapshot
+        if name == "clock" and cfg.get("face") == "analog":
+            return "analog"
+        return name
+
+    async def async_select_dashboard(self, key: str) -> None:
+        """Start a dashboard using the entities chosen in the options flow.
+
+        This is what the device page's Dashboard selector calls, so the
+        animated modes are usable without the card or any YAML.
+        """
+        options = self.entry.options
+        configure = "Settings > Devices & services > iDotMatrix > Configure"
+
+        def required(conf: str, what: str) -> str:
+            value = options.get(conf)
+            if not value:
+                raise HomeAssistantError(f"Choose {what} first: {configure}")
+            return value
+
+        if key == DASHBOARD_NONE:
+            await self.async_stop_gif_display()
+            await self._stop_modes_for_message()
+            await self.async_stop_message_mode()
+            return
+
+        if key == "gif":
+            path = required(CONF_GIF_PATH, "a GIF file or folder")
+            await self.async_display_gif(
+                path, int(options.get(CONF_GIF_INTERVAL) or 5)
+            )
+            return
+
+        screen_size = int(self.text_settings.get("screen_size", 32))
+        if screen_size not in (32, 64):
+            raise HomeAssistantError(
+                "Dashboards need a 32x32 or 64x64 panel; change Screen Size first"
+            )
+        cfg: dict = {"pixel_size": screen_size}
+
+        if key == "weather":
+            entity = options.get(CONF_WEATHER_ENTITY)
+            if not entity:
+                found = sorted(self.hass.states.async_entity_ids("weather"))
+                if not found:
+                    raise HomeAssistantError(
+                        f"Choose a weather entity first: {configure}"
+                    )
+                entity = found[0]
+            cfg["weather_entity"] = entity
+            start = self.async_start_weather_mode
+        elif key == "bitcoin":
+            cfg["price_entity"] = required(CONF_PRICE_ENTITY, "a price sensor")
+            start = self.async_start_bitcoin_mode
+        elif key == "co2":
+            cfg["co2_entity"] = required(CONF_CO2_ENTITY, "a CO2 sensor")
+            start = self.async_start_co2_mode
+        elif key == "power":
+            cfg["power_entity"] = required(CONF_POWER_ENTITY, "a power sensor")
+            cfg["heat_entity"] = options.get(CONF_HEAT_ENTITY)
+            cfg["cool_entity"] = options.get(CONF_COOL_ENTITY)
+            start = self.async_start_power_mode
+        elif key == "thermostat":
+            cfg["heat_entity"] = options.get(CONF_HEAT_ENTITY)
+            cfg["cool_entity"] = options.get(CONF_COOL_ENTITY)
+            if not (cfg["heat_entity"] or cfg["cool_entity"]):
+                raise HomeAssistantError(
+                    f"Choose a heating or cooling thermostat first: {configure}"
+                )
+            start = self.async_start_thermostat_mode
+        elif key == "sun":
+            cfg["hour24"] = self.text_settings.get("clock_format", "24h") == "24h"
+            start = self.async_start_sun_mode
+        elif key == "moon":
+            start = self.async_start_moon_mode
+        elif key in ("clock", "analog"):
+            cfg.update(
+                face="analog" if key == "analog" else "pixel",
+                color=None,
+                hour24=self.text_settings.get("clock_format", "24h") == "24h",
+                show_date=True,
+            )
+            start = self.async_start_clock_mode
+        else:
+            raise HomeAssistantError(f"Unknown dashboard: {key}")
+
+        if await start(cfg) is False:
+            raise HomeAssistantError(
+                "Display upload failed; check the sensor state and the integration logs"
+            )
 
     async def _restore_mode(self, snapshot: tuple) -> None:
         name, cfg = snapshot
@@ -2426,6 +2570,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
 
         self._clock_cfg = cfg
+        self._notify_mode_changed()
         if cfg.get("face", "pixel") in ("pixel", "analog"):
             # Re-upload on each minute boundary; the native styles keep
             # time on the device itself and need no listener.
@@ -2447,5 +2592,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             self._clock_unsub = None
         if self._clock_cfg:
             _LOGGER.debug("Clock mode stopped")
-        self._clock_cfg = None
+        if self._clock_cfg is not None:
+            self._clock_cfg = None
+            self._notify_mode_changed()
         self._clock_signature = None
