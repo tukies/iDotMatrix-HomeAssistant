@@ -129,6 +129,59 @@ async def test_none_stops_everything_and_small_panels_are_rejected(tmp_path, mon
 
 
 @pytest.mark.asyncio
+async def test_selector_keeps_showing_the_dashboard_a_message_interrupts(tmp_path, monkeypatch):
+    c, select = make(tmp_path)
+    try:
+        monkeypatch.setattr(c, "async_show_moon", AsyncMock(return_value=True))
+        monkeypatch.setattr(c, "_upload_single", AsyncMock(return_value=True))
+        await c.async_start_moon_mode({"pixel_size": 64})
+        seen = []
+        c.async_add_listener(lambda: seen.append(select.current_option))
+        assert await c.async_show_message({"message": "Hi", "duration": 0, "pixel_size": 64})
+        # Moon comes back when the message ends, and listeners were told so
+        assert select.current_option == "Moon phase"
+        assert seen[-1] == "Moon phase"
+        seen.clear()
+        await c.async_stop_message_mode()  # cancelled, e.g. by show_color
+        assert seen == ["None"]
+        await c.async_stop_message_mode()
+        assert seen == ["None"]  # nothing to announce the second time
+    finally:
+        await c.async_shutdown()
+
+
+@pytest.mark.asyncio
+async def test_missing_gif_path_is_not_reported_as_running(tmp_path):
+    c, select = make(tmp_path, {"gif_path": str(tmp_path / "missing")})
+    try:
+        with pytest.raises(HomeAssistantError, match="Path does not exist"):
+            await select.async_select_option("GIF carousel")
+        assert select.current_option == "None"
+    finally:
+        await c.async_shutdown()
+
+
+@pytest.mark.asyncio
+async def test_failed_gif_stop_can_be_retried(tmp_path, monkeypatch):
+    c, select = make(tmp_path)
+    try:
+        c._gif_cfg = {"path": "/media/gifs", "rotation_interval": 5}
+        reset = AsyncMock(side_effect=[HomeAssistantError("Bluetooth write failed"), False, True])
+        monkeypatch.setattr(c, "_device_call", reset)
+        with pytest.raises(HomeAssistantError, match="Bluetooth write failed"):
+            await select.async_select_option("None")
+        assert select.current_option == "GIF carousel"
+        with pytest.raises(HomeAssistantError, match="Could not stop"):
+            await select.async_select_option("None")
+        assert select.current_option == "GIF carousel"
+        await select.async_select_option("None")
+        assert select.current_option == "None"
+        assert reset.await_count == 3
+    finally:
+        await c.async_shutdown()
+
+
+@pytest.mark.asyncio
 async def test_options_form_offers_dashboard_fields_and_keeps_saved_values(tmp_path):
     from custom_components.idotmatrix.config_flow import OptionsFlowHandler
 

@@ -985,7 +985,8 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         generation = self._mode_generation
         self._image_mode_active = False
         self._image_signature = None
-        self._gif_cfg = {"path": path, "rotation_interval": rotation_interval}
+        gif_cfg = {"path": path, "rotation_interval": rotation_interval}
+        self._gif_cfg = gif_cfg
         self._notify_mode_changed()
 
         screen_size = int(self.text_settings.get("screen_size", 32))
@@ -1061,6 +1062,11 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             if not success:
                 raise HomeAssistantError("Batch GIF upload failed")
         else:
+            # Nothing was sent, so no GIF is running; an older failure must
+            # not clear a newer selection.
+            if self._gif_cfg is gif_cfg:
+                self._gif_cfg = None
+                self._notify_mode_changed()
             raise HomeAssistantError(f"Path does not exist: {path}")
 
     async def _upload_single(self, gif_bytes: bytes, generation: int | None = None) -> bool:
@@ -1139,10 +1145,20 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
 
     async def async_stop_gif_display(self):
         """Stop the device-managed carousel as well as local tracking."""
-        if self._gif_cfg is None:
+        gif_cfg = self._gif_cfg
+        if gif_cfg is None:
             return
         await self.async_stop_gif_rotation()
-        if await self._device_call(Common().reset) is False:
+        stopped = False
+        try:
+            stopped = await self._device_call(Common().reset) is not False
+        finally:
+            # The carousel is still on the panel: keep tracking it so the
+            # stop can be retried, unless another mode took over meanwhile.
+            if not stopped and not self._closing and self._snapshot_mode() is None:
+                self._gif_cfg = gif_cfg
+                self._notify_mode_changed()
+        if not stopped:
             raise HomeAssistantError("Could not stop the GIF display")
         self._carousel_active = False
         self._image_mode_active = False
@@ -2429,6 +2445,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             self._message_cfg = cfg
             self._message_prev = prev
             self._message_woke_screen = woke
+            self._notify_mode_changed()
             duration = float(cfg.get("duration", 15) or 0)
             _LOGGER.debug(
                 f"Message shown ({spec.style}, {len(gif_bytes)} bytes), "
@@ -2466,11 +2483,14 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         if self._message_unsub:
             self._message_unsub()
             self._message_unsub = None
-        if self._message_cfg:
+        was_message = bool(self._message_cfg)
+        if was_message:
             _LOGGER.debug("Message mode stopped")
         self._message_cfg = None
         self._message_prev = None
         self._message_woke_screen = False
+        if was_message:
+            self._notify_mode_changed()
 
     # ------------------------------------------------------------------
     # Clock mode
