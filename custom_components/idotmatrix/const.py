@@ -21,6 +21,33 @@ DISPLAY_MODE_OPTIONS = {
     DISPLAY_MODE_TEXT: "Display Text Field",
     DISPLAY_MODE_DESIGN: "Display design from the Card",
 }
+
+# Dashboard selector on the device page. Entities and the GIF location are
+# chosen once in the options flow so no YAML is needed.
+CONF_WEATHER_ENTITY = "weather_entity"
+CONF_PRICE_ENTITY = "price_entity"
+CONF_CO2_ENTITY = "co2_entity"
+CONF_POWER_ENTITY = "power_entity"
+CONF_HEAT_ENTITY = "heat_entity"
+CONF_COOL_ENTITY = "cool_entity"
+CONF_GIF_PATH = "gif_path"
+CONF_GIF_INTERVAL = "gif_interval"
+
+DASHBOARD_NONE = "none"
+DASHBOARD_OPTIONS = {
+    DASHBOARD_NONE: "None",
+    "weather": "Weather",
+    "clock": "Clock",
+    "analog": "Analog clock",
+    "sun": "Sunrise / sunset",
+    "moon": "Moon phase",
+    "co2": "CO2 gauge",
+    "power": "Power gauge",
+    "thermostat": "Thermostats",
+    "bitcoin": "Price ticker",
+    "gif": "GIF carousel",
+}
+
 LAYER_TYPE_TEXT = "text"
 LAYER_TYPE_IMAGE = "image"
 LAYER_TYPE_SHAPE = "shape"

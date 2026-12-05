@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Dashboard** selector on the device page: start Weather, Clock, Analog clock, Sunrise / sunset, Moon phase, CO2 gauge, Power gauge, Thermostats, Price ticker or the GIF carousel without the card or YAML. It reflects dashboards started from actions and the card as well.
+- The Configure dialog now lets you choose the sensors and GIF location those dashboards use, with field labels and descriptions.
+- README: how to copy your own GIFs onto Home Assistant.
+
 ## [1.4.2] - 2026-10-12
 
 ### Added

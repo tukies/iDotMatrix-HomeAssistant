@@ -1,0 +1,28 @@
+{
+  "options": {
+    "step": {
+      "init": {
+        "title": "iDotMatrix options",
+        "description": "Choose the sensors and GIF location used by the Dashboard selector on the device page. Leave a field empty if you do not use that dashboard.",
+        "data": {
+          "display_mode": "Text / Designer source",
+          "weather_entity": "Weather entity",
+          "co2_entity": "CO2 sensor (ppm)",
+          "power_entity": "Power sensor (W)",
+          "heat_entity": "Heating thermostat",
+          "cool_entity": "Cooling thermostat",
+          "price_entity": "Price sensor",
+          "gif_path": "GIF file or folder",
+          "gif_interval": "Seconds per GIF"
+        },
+        "data_description": {
+          "weather_entity": "Used by the Weather dashboard. If empty, the first weather entity is used.",
+          "heat_entity": "Used by Thermostats, and by the Power gauge to label heating load.",
+          "cool_entity": "Used by Thermostats, and by the Power gauge to label cooling load.",
+          "price_entity": "Used by the Price ticker, for example a Bitcoin price sensor.",
+          "gif_path": "A path inside Home Assistant, for example /config/www/idotmatrix/gifs. A folder shows up to 12 random GIFs as a carousel."
+        }
+      }
+    }
+  }
+}

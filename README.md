@@ -123,6 +123,85 @@ Pick what the device shows from the device page:
 - **Options**: Display Text Field / Display design from the Card
 - **Tip**: Entity IDs are per-device, e.g., `text.idm_3fb639_display_text`.
 
+### Dashboard selector (no YAML needed)
+The device page has a **Dashboard** dropdown (`select.<device>_dashboard`) that starts any of the animated dashboards: Weather, Clock, Analog clock, Sunrise / sunset, Moon phase, CO2 gauge, Power gauge, Thermostats, Price ticker, and GIF carousel. **None** stops whichever one is running.
+
+1. Set **Screen Size** on the device page to match your panel (dashboards need 32x32 or 64x64).
+2. Go to **Settings > Devices & services > iDotMatrix > Configure** and choose the sensors you want to use, plus a GIF file or folder. Leave the rest empty.
+3. Pick a dashboard from the dropdown.
+
+| Dashboard | Needs in Configure |
+| --- | --- |
+| Weather | Weather entity (the first `weather.*` entity is used if empty) |
+| CO2 gauge | CO2 sensor |
+| Power gauge | Power sensor; heating / cooling thermostats are optional |
+| Thermostats | Heating and/or cooling thermostat |
+| Price ticker | Price sensor |
+| GIF carousel | GIF file or folder, seconds per GIF |
+| Clock, Analog clock, Sunrise / sunset, Moon phase | Nothing |
+
+Choosing a dashboard that is not configured yet shows an error telling you which field to fill in. The dropdown always shows what is running, including dashboards started from actions, automations or the card, so it can be used in conditions. Saving the Configure dialog reloads the integration and stops the running dashboard; pick it again afterwards. The actions described below remain available for per-call options such as custom colors and one-off updates.
+
+#### Using the Dashboard selector in automations
+Set the dropdown with the standard `select.select_option` action. Use the option names exactly as the dropdown shows them, and your own entity ID from the device page.
+
+Moon phase at sunset, weather again in the morning:
+
+```yaml
+automation:
+  - alias: "Panel: moon at night"
+    triggers:
+      - trigger: sun
+        event: sunset
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Moon phase
+
+  - alias: "Panel: weather in the morning"
+    triggers:
+      - trigger: time
+        at: "06:00:00"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Weather
+```
+
+Show the CO2 gauge while the air is bad, but only if the panel is showing the weather, then switch back:
+
+```yaml
+automation:
+  - alias: "Panel: CO2 warning"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.living_room_co2
+        above: 1200
+    conditions:
+      - condition: state
+        entity_id: select.idm_123456_dashboard
+        state: Weather
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: CO2 gauge
+      - wait_for_trigger:
+          - trigger: numeric_state
+            entity_id: sensor.living_room_co2
+            below: 900
+      - action: select.select_option
+        target:
+          entity_id: select.idm_123456_dashboard
+        data:
+          option: Weather
+```
+
 ### Text Control
 Control the scrolling text on your device using the `Display Text` entity.
 - **Entity**: `text.<device>_display_text`
@@ -200,6 +279,16 @@ data:
 - `rotation_interval`: How many seconds each GIF displays before advancing (1-255, default 5). The device handles rotation natively in hardware.
 - When given a folder, up to 12 random GIFs are uploaded as a batch and the device loops through them automatically.
 - To stop a running carousel: call `idotmatrix.stop_gif_rotation`.
+
+**Using your own GIFs:**
+
+GIFs are read from Home Assistant's own file system, so they have to be copied there first:
+
+1. Install a file add-on if you do not have one: **Samba share**, **Studio Code Server**, or **File editor** (Settings > Add-ons).
+2. Create a folder such as `/config/www/idotmatrix/gifs` and copy your `.gif` files into it. Over Samba this is the `config` share, then `www/idotmatrix/gifs`.
+3. Point the integration at it: enter the folder (or a single file) under **Configure > GIF file or folder** and choose **GIF carousel** in the Dashboard dropdown, or pass it as `path` to `idotmatrix.display_gif`.
+
+Only files ending in `.gif` are used. A folder may hold any number of GIFs; each time the carousel starts, up to 12 are picked at random, so restarting it (for example hourly from an automation) rotates through a larger collection. Files added later are picked up the next time the carousel starts.
 
 **Preparing your GIFs:**
 
