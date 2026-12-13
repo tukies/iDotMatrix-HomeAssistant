@@ -479,27 +479,12 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                          continue
 
                  else:
-                     # Legacy/Local path handling
-                     # Resolve path (Check 'www' or absolute)
-                     if not os.path.isabs(image_path):
-                         # Default to config/www/idotmatrix/
-                         base_www = self.hass.config.path("www", "idotmatrix")
-                         potential = os.path.join(base_www, image_path)
-                         if os.path.exists(potential):
-                             image_path = potential
-                         else:
-                             # Try locally in integration (bundled icons?)
-                             local = os.path.join(os.path.dirname(__file__), "images", image_path)
-                             if os.path.exists(local):
-                                 image_path = local
-                                 
-                     if os.path.exists(image_path):
-                         try:
-                            img = Image.open(image_path)
-                         except Exception as e:
-                             _LOGGER.error(f"Failed to load image file {image_path}: {e}")
-                             continue
-                
+                     img = await self.hass.async_add_executor_job(
+                         self._load_local_image,
+                         image_path,
+                         self.hass.config.path("www", "idotmatrix"),
+                     )
+
                  if img:
                      try:
                          img = img.convert("RGBA")
@@ -514,6 +499,27 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                          _LOGGER.error(f"Failed to process image layer: {e}")
 
         return canvas
+
+    @staticmethod
+    def _load_local_image(image_path: str, www_path: str) -> Image.Image | None:
+        """Find and decode a local image in the executor."""
+        if not os.path.isabs(image_path):
+            for directory in (www_path, os.path.join(os.path.dirname(__file__), "images")):
+                candidate = os.path.join(directory, image_path)
+                if os.path.exists(candidate):
+                    image_path = candidate
+                    break
+
+        if not os.path.exists(image_path):
+            return None
+
+        try:
+            with Image.open(image_path) as image:
+                image.load()
+                return image
+        except Exception as err:
+            _LOGGER.error("Failed to load image file %s: %s", image_path, err)
+            return None
 
     async def _load_icon(self, icon_ref: str, size: int) -> Image.Image | None:
         """Fetch and rasterize an icon reference."""
