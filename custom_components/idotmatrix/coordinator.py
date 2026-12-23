@@ -32,7 +32,7 @@ from .client.modules.common import Common
 from .client.modules.fullscreenColor import FullscreenColor
 from .clockface import ClockFaceData, render_analog_gif, render_clockface_gif
 from .weather import WeatherData, render_weather_gif, normalize_condition
-from .bitcoin import TickerData, price_text, render_bitcoin_gif
+from .bitcoin import TickerData, price_text, price_value, render_bitcoin_gif
 from .co2 import CO2Data, render_co2_gif
 from .power import PowerData, render_power_gif
 from .thermostat import ThermostatData, ZoneState, render_thermostat_gif
@@ -1573,15 +1573,18 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
 
             size = int(cfg.get("pixel_size") or 64)
 
-            # Track direction of the last displayed price move (as drawn on this panel)
-            if self._btc_last_price is not None and price_text(
-                price, size
-            ) != price_text(self._btc_last_price, size):
-                self._btc_direction = 1 if price > self._btc_last_price else -1
+            # Direction of the last displayed price move, judged on the price as
+            # drawn on this panel; kept only once the upload succeeds.
+            direction = self._btc_direction
+            if self._btc_last_price is not None:
+                shown = price_value(price_text(price, size))
+                before = price_value(price_text(self._btc_last_price, size))
+                if shown is not None and before is not None and shown != before:
+                    direction = 1 if shown > before else -1
 
             data = TickerData(
                 price=price,
-                direction=self._btc_direction,
+                direction=direction,
                 change_pct=change,
                 logo_filename=cfg.get("logo"),
                 label=cfg.get("label"),
@@ -1602,6 +1605,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             if success:
                 self._btc_signature = signature
                 self._btc_last_price = price
+                self._btc_direction = direction
                 _LOGGER.debug(
                     f"Bitcoin ticker uploaded: ${price:,.0f}, "
                     f"{len(gif_bytes)} bytes"
@@ -1665,6 +1669,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         self._btc_unsubs = []
         self._btc_cfg = None
         self._btc_signature = None
+        # A new ticker (maybe another asset) starts with no previous price
+        self._btc_last_price = None
+        self._btc_direction = 0
 
     # ------------------------------------------------------------------
     # CO2 gauge mode

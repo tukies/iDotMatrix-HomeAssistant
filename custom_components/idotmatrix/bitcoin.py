@@ -117,6 +117,20 @@ def price_text(price: float, size: int) -> str:
     return _fit_price(price, size - 2)
 
 
+def price_value(txt: str) -> float | None:
+    """The number a drawn price stands for ("$1,234.5", "12.3K", "1.2M")."""
+    txt = txt.replace("$", "").replace(",", "")
+    scale = 1.0
+    if txt.endswith("K"):
+        txt, scale = txt[:-1], 1_000.0
+    elif txt.endswith("M"):
+        txt, scale = txt[:-1], 1_000_000.0
+    try:
+        return float(txt) * scale
+    except ValueError:
+        return None
+
+
 def _fit_label(txt: str, max_width: int) -> str:
     """Drop trailing characters until the label fits the panel."""
     while txt and _text_width(txt) > max_width:

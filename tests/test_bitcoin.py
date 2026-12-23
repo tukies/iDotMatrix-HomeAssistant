@@ -125,3 +125,10 @@ def test_long_label_is_fitted_to_the_panel():
     assert fitted and bitcoin._text_width(fitted) <= 64
     assert "WWWWWWWWWWWW".startswith(fitted)
     assert bitcoin._fit_label("XNO/USD", 64) == "XNO/USD"
+
+
+def test_price_value_reads_the_drawn_text():
+    assert bitcoin.price_value("$0.2291") == 0.2291
+    assert bitcoin.price_value("$64,250") == 64250.0
+    assert bitcoin.price_value("12.3K") == 12300.0
+    assert bitcoin.price_value("1.2M") == 1_200_000.0
