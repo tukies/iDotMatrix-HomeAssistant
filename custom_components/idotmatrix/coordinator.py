@@ -32,7 +32,7 @@ from .client.modules.common import Common
 from .client.modules.fullscreenColor import FullscreenColor
 from .clockface import ClockFaceData, render_analog_gif, render_clockface_gif
 from .weather import WeatherData, render_weather_gif, normalize_condition
-from .bitcoin import TickerData, render_bitcoin_gif
+from .bitcoin import TickerData, display_price, render_bitcoin_gif
 from .co2 import CO2Data, render_co2_gif
 from .power import PowerData, render_power_gif
 from .thermostat import ThermostatData, ZoneState, render_thermostat_gif
@@ -1572,9 +1572,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             change = self._read_float_state(cfg.get("change_entity"))
 
             # Track direction of the last displayed price move
-            if self._btc_last_price is not None and round(price) != round(
-                self._btc_last_price
-            ):
+            if self._btc_last_price is not None and display_price(
+                price
+            ) != display_price(self._btc_last_price):
                 self._btc_direction = 1 if price > self._btc_last_price else -1
 
             data = TickerData(
@@ -1582,6 +1582,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                 direction=self._btc_direction,
                 change_pct=change,
                 logo_filename=cfg.get("logo"),
+                label=cfg.get("label"),
             )
             signature = data.signature()
             if not force and signature == self._btc_signature:

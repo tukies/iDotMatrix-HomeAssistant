@@ -354,8 +354,43 @@ Bitcoin) are mutually exclusive — starting one stops the others.
 | --- | --- |
 | `price_entity` | Price sensor (default `sensor.bitcoin_price`). |
 | `change_entity` | Optional 24h change % sensor. |
+| `logo` | Logo filename from `custom_components/idotmatrix/images/` (default `bitcoin_logo.png`; `nano_logo.png` is bundled too). |
+| `label` | Text under the price when no change sensor is set, up to 12 characters (default `BTC/USD`). |
 | `pixel_size` | `64` (default) or `32` (compact layout). |
 | `follow` | `true` (default) keeps it updated; `false` renders once. |
+
+Prices under $100 keep their cents, and prices under $1 show four decimals,
+so a coin such as Nano (XNO) reads `$0.2198` instead of `$0` and still counts
+as having moved when the price changes by a fraction of a dollar.
+
+#### Other coins: Nano (XNO)
+
+The ticker works for any coin with a USD price sensor. A
+[RESTful sensor](https://www.home-assistant.io/integrations/sensor.rest/) can
+read Nano's price from CoinGecko (coin id `nano`):
+
+```yaml
+rest:
+  - resource: https://api.coingecko.com/api/v3/simple/price?ids=nano&vs_currencies=usd&include_24hr_change=true
+    scan_interval: 300
+    sensor:
+      - name: Nano price
+        unique_id: nano_price
+        value_template: "{{ value_json.nano.usd }}"
+        unit_of_measurement: USD
+      - name: Nano 24h change
+        unique_id: nano_24h_change
+        value_template: "{{ value_json.nano.usd_24h_change | round(2) }}"
+        unit_of_measurement: "%"
+```
+
+```yaml
+action: idotmatrix.show_bitcoin
+data:
+  price_entity: sensor.nano_price
+  logo: nano_logo.png
+  label: XNO/USD
+```
 
 ### CO2 Gauge
 

@@ -26,6 +26,7 @@ FLAT_WHITE = (235, 235, 235)
 LABEL = (170, 145, 105)
 
 _DEFAULT_LOGO = "bitcoin_logo.png"
+_DEFAULT_LABEL = "BTC/USD"
 _IMAGES_DIR = os.path.join(os.path.dirname(__file__), "images")
 
 # Fallback if the bundled logo asset is missing: 11x14 Bitcoin "B" bitmap
@@ -78,14 +79,35 @@ class TickerData:
     direction: int = 0  # +1 last change up, -1 down, 0 flat/unknown
     change_pct: float | None = None
     logo_filename: str = _DEFAULT_LOGO
+    label: str | None = None
 
     def signature(self) -> tuple:
         return (
-            round(self.price),
+            display_price(self.price),
             self.direction,
             None if self.change_pct is None else round(self.change_pct, 1),
             self.logo_filename,
+            self.label,
         )
+
+
+def price_decimals(price: float) -> int:
+    """Decimals worth showing: whole dollars for BTC, cents or more below that.
+
+    A coin worth less than a dollar (Nano, Dogecoin, ...) would otherwise
+    always read "$0" and never count as having moved.
+    """
+    price = abs(price)
+    if price >= 100:
+        return 0
+    if price >= 1:
+        return 2
+    return 4
+
+
+def display_price(price: float) -> float:
+    """The price rounded to the precision the ticker displays."""
+    return round(price, price_decimals(price))
 
 
 def _price_color(direction: int) -> tuple:
@@ -98,6 +120,12 @@ def _price_color(direction: int) -> tuple:
 
 def _fit_price(price: float, max_width: int) -> str:
     """Format the price to fit, degrading gracefully."""
+    decimals = price_decimals(price)
+    if decimals:
+        for places in range(decimals, 0, -1):
+            for txt in (f"${price:,.{places}f}", f"{price:,.{places}f}"):
+                if _text_width(txt) <= max_width:
+                    return txt
     for txt in (
         f"${price:,.0f}",
         f"{price:,.0f}",
@@ -168,7 +196,7 @@ def _layout_large(data: TickerData, size: int, f: int = 0,
         else:
             txt, col = "-0.0%", FLAT_WHITE
     else:
-        txt, col = "BTC/USD", LABEL
+        txt, col = data.label or _DEFAULT_LABEL, LABEL
     w = _text_width(txt)
     _draw_text(d, max(0, (size - w) // 2), 54, txt, col)
 
