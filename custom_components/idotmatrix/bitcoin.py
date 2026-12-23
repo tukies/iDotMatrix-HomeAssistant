@@ -26,6 +26,7 @@ FLAT_WHITE = (235, 235, 235)
 LABEL = (170, 145, 105)
 
 _DEFAULT_LOGO = "bitcoin_logo.png"
+_DEFAULT_LABEL = "BTC/USD"
 _IMAGES_DIR = os.path.join(os.path.dirname(__file__), "images")
 
 # Fallback if the bundled logo asset is missing: 11x14 Bitcoin "B" bitmap
@@ -78,14 +79,63 @@ class TickerData:
     direction: int = 0  # +1 last change up, -1 down, 0 flat/unknown
     change_pct: float | None = None
     logo_filename: str = _DEFAULT_LOGO
+    label: str | None = None
 
-    def signature(self) -> tuple:
+    def signature(self, size: int = 64) -> tuple:
+        # The price as drawn on this panel: a change that does not alter the
+        # text on screen needs no new upload, and one that does always gets it.
         return (
-            round(self.price),
+            price_text(self.price, size),
             self.direction,
             None if self.change_pct is None else round(self.change_pct, 1),
             self.logo_filename,
+            self.label,
         )
+
+
+def price_decimals(price: float) -> int:
+    """Decimals worth showing: whole dollars for BTC, cents or more below that.
+
+    A coin worth less than a dollar (Nano, Dogecoin, ...) would otherwise
+    always read "$0" and never count as having moved.
+    """
+    price = abs(price)
+    if price >= 100:
+        return 0
+    if price >= 1:
+        return 2
+    return 4
+
+
+def display_price(price: float) -> float:
+    """The price rounded to the precision the ticker displays."""
+    return round(price, price_decimals(price))
+
+
+def price_text(price: float, size: int) -> str:
+    """The price exactly as the ticker draws it on a panel of ``size`` pixels."""
+    return _fit_price(price, size - 2)
+
+
+def price_value(txt: str) -> float | None:
+    """The number a drawn price stands for ("$1,234.5", "12.3K", "1.2M")."""
+    txt = txt.replace("$", "").replace(",", "")
+    scale = 1.0
+    if txt.endswith("K"):
+        txt, scale = txt[:-1], 1_000.0
+    elif txt.endswith("M"):
+        txt, scale = txt[:-1], 1_000_000.0
+    try:
+        return float(txt) * scale
+    except ValueError:
+        return None
+
+
+def _fit_label(txt: str, max_width: int) -> str:
+    """Drop trailing characters until the label fits the panel."""
+    while txt and _text_width(txt) > max_width:
+        txt = txt[:-1]
+    return txt
 
 
 def _price_color(direction: int) -> tuple:
@@ -98,6 +148,12 @@ def _price_color(direction: int) -> tuple:
 
 def _fit_price(price: float, max_width: int) -> str:
     """Format the price to fit, degrading gracefully."""
+    decimals = price_decimals(price)
+    if decimals:
+        for places in range(decimals, 0, -1):
+            for txt in (f"${price:,.{places}f}", f"{price:,.{places}f}"):
+                if _text_width(txt) <= max_width:
+                    return txt
     for txt in (
         f"${price:,.0f}",
         f"{price:,.0f}",
@@ -155,7 +211,7 @@ def _layout_large(data: TickerData, size: int, f: int = 0,
         phase = f - start
         if 0 <= phase <= 2:
             _draw_sparkle(d, sx, sy, phase)
-    price_txt = _fit_price(data.price, size - 2)
+    price_txt = price_text(data.price, size)
     w = _text_width(price_txt)
     _draw_text(d, max(0, (size - w) // 2), 43, price_txt,
                _price_color(data.direction))
@@ -168,7 +224,7 @@ def _layout_large(data: TickerData, size: int, f: int = 0,
         else:
             txt, col = "-0.0%", FLAT_WHITE
     else:
-        txt, col = "BTC/USD", LABEL
+        txt, col = _fit_label(data.label or _DEFAULT_LABEL, size), LABEL
     w = _text_width(txt)
     _draw_text(d, max(0, (size - w) // 2), 54, txt, col)
 
@@ -182,7 +238,7 @@ def _layout_small(data: TickerData, size: int) -> Image.Image:
     img.paste(logo, ((size - 15) // 2, 0), logo)
 
     d = ImageDraw.Draw(img)
-    price_txt = _fit_price(data.price, size - 2)
+    price_txt = price_text(data.price, size)
     w = _text_width(price_txt)
     _draw_text(d, max(0, (size - w) // 2), 17, price_txt,
                _price_color(data.direction))

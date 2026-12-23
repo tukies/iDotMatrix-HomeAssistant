@@ -313,7 +313,7 @@ async def test_registered_services_validate_and_report_failures(tmp_path, monkey
         await hass.services.async_call(DOMAIN, "show_bitcoin", {
             "price_entity": "sensor.ethereum_price", "logo": "ethereum.png", "follow": follow,
         }, blocking=True)
-        expected = {"price_entity": "sensor.ethereum_price", "change_entity": None, "logo": "ethereum.png", "pixel_size": None}
+        expected = {"price_entity": "sensor.ethereum_price", "change_entity": None, "logo": "ethereum.png", "label": None, "pixel_size": None}
         if follow:
             c.async_start_bitcoin_mode.assert_awaited_once_with(expected)
         else:

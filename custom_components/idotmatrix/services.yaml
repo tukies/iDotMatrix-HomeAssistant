@@ -170,7 +170,16 @@ show_bitcoin:
         Defaults to bitcoin_logo.png. If the file is missing, the built-in
         fallback text Bitcoin logo is used.
       default: bitcoin_logo.png
-      example: ethereum.png
+      example: nano_logo.png
+      selector:
+        text:
+    label:
+      required: false
+      description: >
+        Text shown under the price when no 24h change sensor is set
+        (up to 12 characters). Defaults to BTC/USD.
+      default: BTC/USD
+      example: XNO/USD
       selector:
         text:
     price_entity:
