@@ -108,3 +108,20 @@ def test_nano_ticker_renders(size):
         assert image.size == (size, size)
         r, g, b = image.convert("RGB").getpixel((size // 2, 2))
         assert b > 200 and r < 80
+
+
+def test_signature_follows_the_price_as_drawn():
+    # On a 32 px panel these two prices are drawn differently ($0.888 / $0.889)
+    # although they round to the same four decimals.
+    low, high = bitcoin.TickerData(0.88849), bitcoin.TickerData(0.88851)
+    assert bitcoin.price_text(0.88849, 32) != bitcoin.price_text(0.88851, 32)
+    assert low.signature(32) != high.signature(32)
+    # A move that does not change the drawn text needs no new upload.
+    assert bitcoin.TickerData(64250.4).signature(64) == bitcoin.TickerData(64249.6).signature(64)
+
+
+def test_long_label_is_fitted_to_the_panel():
+    fitted = bitcoin._fit_label("WWWWWWWWWWWW", 64)
+    assert fitted and bitcoin._text_width(fitted) <= 64
+    assert "WWWWWWWWWWWW".startswith(fitted)
+    assert bitcoin._fit_label("XNO/USD", 64) == "XNO/USD"

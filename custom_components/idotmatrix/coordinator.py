@@ -32,7 +32,7 @@ from .client.modules.common import Common
 from .client.modules.fullscreenColor import FullscreenColor
 from .clockface import ClockFaceData, render_analog_gif, render_clockface_gif
 from .weather import WeatherData, render_weather_gif, normalize_condition
-from .bitcoin import TickerData, display_price, render_bitcoin_gif
+from .bitcoin import TickerData, price_text, render_bitcoin_gif
 from .co2 import CO2Data, render_co2_gif
 from .power import PowerData, render_power_gif
 from .thermostat import ThermostatData, ZoneState, render_thermostat_gif
@@ -1571,10 +1571,12 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                 return False
             change = self._read_float_state(cfg.get("change_entity"))
 
-            # Track direction of the last displayed price move
-            if self._btc_last_price is not None and display_price(
-                price
-            ) != display_price(self._btc_last_price):
+            size = int(cfg.get("pixel_size") or 64)
+
+            # Track direction of the last displayed price move (as drawn on this panel)
+            if self._btc_last_price is not None and price_text(
+                price, size
+            ) != price_text(self._btc_last_price, size):
                 self._btc_direction = 1 if price > self._btc_last_price else -1
 
             data = TickerData(
@@ -1584,12 +1586,11 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                 logo_filename=cfg.get("logo"),
                 label=cfg.get("label"),
             )
-            signature = data.signature()
+            signature = data.signature(size)
             if not force and signature == self._btc_signature:
                 _LOGGER.debug("Bitcoin price unchanged, skipping upload")
                 return True
 
-            size = int(cfg.get("pixel_size") or 64)
             gif_bytes = await self.hass.async_add_executor_job(
                 render_bitcoin_gif, data, size
             )
