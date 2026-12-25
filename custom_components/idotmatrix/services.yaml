@@ -529,7 +529,7 @@ show_clock:
             - "7"
     color:
       required: false
-      description: Accent color (defaults to sky blue for the pixel face, green for analog) or text color for native styles.
+      description: Accent color (defaults to sky blue for the pixel face, green for analog) or text color for native styles. On the 32x32 pixel face it colors the date and a rule under the time; without it that face stays white and gray.
       selector:
         color_rgb:
     hour24:
@@ -544,6 +544,17 @@ show_clock:
       default: true
       selector:
         boolean:
+    date_format:
+      required: false
+      description: >
+        Date format of the pixel face. "month_day" shows "DEC 25" (default),
+        "day_month" shows "25.12.", which always fits the 32x32 layout.
+      default: month_day
+      selector:
+        select:
+          options:
+            - "month_day"
+            - "day_month"
     pixel_size:
       required: false
       description: Display resolution for the pixel face. 64 renders the full layout, 32 a compact one.

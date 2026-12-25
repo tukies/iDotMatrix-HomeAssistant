@@ -2385,6 +2385,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                 day=now.day,
                 hour24=cfg.get("hour24", True),
                 show_date=cfg.get("show_date", True),
+                date_format=cfg.get("date_format") or "month_day",
             )
             signature = data.signature()
             if not force and signature == self._clock_signature:
@@ -2392,9 +2393,15 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                 return True
 
             size = int(cfg.get("pixel_size") or 64)
-            render = render_analog_gif if face == "analog" else render_clockface_gif
+            if face == "analog":
+                render, accent = render_analog_gif, self._clock_color(cfg)
+            else:
+                # None lets the renderer tell "no color chosen" apart from
+                # an explicit one (the 32x32 face only tints when asked).
+                render = render_clockface_gif
+                accent = self._clock_color(cfg) if cfg.get("color") else None
             gif_bytes = await self.hass.async_add_executor_job(
-                render, data, size, self._clock_color(cfg)
+                render, data, size, accent
             )
 
             success = await self._upload_single(gif_bytes, generation)

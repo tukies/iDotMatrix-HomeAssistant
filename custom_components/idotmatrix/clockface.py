@@ -34,6 +34,9 @@ _WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 _MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN",
            "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
+# "month_day" -> "DEC 25" (default), "day_month" -> "25.12."
+DATE_FORMATS = ("month_day", "day_month")
+
 
 @dataclass
 class ClockFaceData:
@@ -44,9 +47,16 @@ class ClockFaceData:
     day: int
     hour24: bool = True
     show_date: bool = True
+    date_format: str = "month_day"
 
     def signature(self) -> tuple:
         return (self.hour, self.minute, self.day)
+
+
+def _date_text(data: ClockFaceData) -> str:
+    if data.date_format == "day_month":
+        return f"{data.day:02d}.{data.month:02d}."
+    return f"{_MONTHS[data.month - 1]} {data.day}"
 
 
 def _time_parts(data: ClockFaceData) -> tuple[str, str]:
@@ -93,7 +103,7 @@ def _layout_large(data: ClockFaceData, accent: tuple,
 
     # Row 3 (y=48): date centered in gray (+ AM/PM in 12h mode)
     if data.show_date:
-        date_txt = f"{_MONTHS[data.month - 1]} {data.day}"
+        date_txt = _date_text(data)
         if suffix:
             date_txt += f" {suffix}"
         dw = _text_width(date_txt)
@@ -105,24 +115,37 @@ def _layout_large(data: ClockFaceData, accent: tuple,
     return img
 
 
-def _layout_small(data: ClockFaceData, accent: tuple,
+def _layout_small(data: ClockFaceData, accent: tuple | None,
                   colon_on: bool, size: int) -> Image.Image:
+    """32x32 face. Without an explicit accent it keeps the original
+    white/gray look; with one, the date and a rule under the time take
+    the accent color (like the large face)."""
     img = Image.new("RGB", (size, size), (0, 0, 0))
     d = ImageDraw.Draw(img)
 
     _draw_time(d, size, 5, data, colon_on, scale=1)
 
+    if accent is not None:
+        d.line([(6, 14), (size - 7, 14)], fill=accent)
+
     if data.show_date:
-        date_txt = f"{_MONTHS[data.month - 1]} {data.day}"
+        date_txt = _date_text(data)
         dw = _text_width(date_txt)
-        _draw_text(d, (size - dw) // 2, 18, date_txt, LABEL_COLOR)
+        _draw_text(d, (size - dw) // 2, 18, date_txt,
+                   LABEL_COLOR if accent is None else accent)
 
     return img
 
 
 def render_clockface_gif(data: ClockFaceData, size: int = 64,
-                         accent: tuple = DEFAULT_ACCENT) -> bytes:
-    layout = _layout_large if size >= 48 else _layout_small
+                         accent: tuple | None = None) -> bytes:
+    """Render the pixel face. accent=None means "no color chosen": the
+    large face uses DEFAULT_ACCENT, the small face stays white/gray."""
+    if size >= 48:
+        layout = _layout_large
+        accent = DEFAULT_ACCENT if accent is None else accent
+    else:
+        layout = _layout_small
     frames = [layout(data, accent, True, size),
               layout(data, accent, False, size)]
     return frames_to_gif(frames, 500)
