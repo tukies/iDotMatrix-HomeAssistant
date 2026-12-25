@@ -48,6 +48,7 @@ def service_schema(name):
         })
     if name == "show_clock":
         fields[vol.Optional("face")] = vol.Any("pixel", "analog", vol.All(vol.Coerce(int), vol.Range(min=0, max=7)))
+        fields[vol.Optional("date_format")] = vol.In(("month_day", "day_month"))
     if name == "show_bitcoin":
         fields[vol.Optional("logo")] = vol.All(cv.string, vol.Length(min=0, max=128))
     schema = vol.Schema(fields)

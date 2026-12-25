@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageDraw
 
-from .weather import _draw_text, _text_width, frames_to_gif
+from .weather import FONT, _draw_text, _text_width, frames_to_gif
 
 GOOD_GREEN = (80, 200, 80)
 OK_YELLOW = (220, 200, 40)
@@ -140,6 +140,40 @@ def _layout_large(data: CO2Data, size: int, f: int = 0,
     return img
 
 
+def _glyph_widths(text: str) -> list[int]:
+    return [FONT.get(ch.upper(), FONT["?"])[1] for ch in text]
+
+
+def _draw_scaled(d: ImageDraw.ImageDraw, x: int, y: int, text: str,
+                 color: tuple, sx: int, sy: int, gap: int) -> None:
+    """Pixel font with separate horizontal/vertical scale and letter gap."""
+    for ch in text:
+        bits, gw = FONT.get(ch.upper(), FONT["?"])
+        for r, row in enumerate(bits):
+            for c, on in enumerate(row):
+                if on:
+                    px, py = x + c * sx, y + r * sy
+                    d.rectangle([px, py, px + sx - 1, py + sy - 1], fill=color)
+        x += gw * sx + gap
+
+
+def _scaled_width(text: str, sx: int, gap: int) -> int:
+    widths = _glyph_widths(text)
+    return sum(widths) * sx + gap * (len(widths) - 1) if widths else 0
+
+
+def _small_ppm_style(text: str, size: int) -> tuple[int, int]:
+    """Pick (horizontal scale, letter gap) so the reading fits 32 px.
+
+    Double size with the regular 2 px gap when it fits; three-digit
+    readings tighten the gap to 1 px (exactly 32 px); four digits switch
+    to narrow digits that keep the double height."""
+    for sx, gap in ((2, 2), (2, 1), (1, 1)):
+        if _scaled_width(text, sx, gap) <= size:
+            return sx, gap
+    return 1, 1
+
+
 def _layout_small(data: CO2Data, size: int) -> Image.Image:
     img = Image.new("RGB", (size, size), (0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -147,13 +181,16 @@ def _layout_small(data: CO2Data, size: int) -> Image.Image:
 
     _draw_icon(d, 1, 1, color)
 
+    # Row 2 (y=10..23): reading, always double height
     ppm_txt = f"{data.ppm:.0f}"
-    w = _text_width(ppm_txt, scale=2)
-    _draw_text(d, (size - w) // 2, 10, ppm_txt, color, scale=2)
+    sx, gap = _small_ppm_style(ppm_txt, size)
+    w = _scaled_width(ppm_txt, sx, gap)
+    _draw_scaled(d, max(0, (size - w) // 2), 10, ppm_txt, color, sx, 2, gap)
 
+    # Row 3 (y=25..31): status label, last row on the panel's bottom edge
     label = _ppm_label(data.ppm)
     lw = _text_width(label)
-    _draw_text(d, (size - lw) // 2, 26, label, color)
+    _draw_text(d, (size - lw) // 2, 25, label, color)
 
     return img
 

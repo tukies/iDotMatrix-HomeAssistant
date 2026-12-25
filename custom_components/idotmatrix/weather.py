@@ -570,6 +570,15 @@ def _layout_large(data: WeatherData, icon: Image.Image, size: int,
     return img
 
 
+def _small_temp_text(temp: int) -> str:
+    """Temperature for the 16 px column right of the 32x32 icon.
+
+    Two-digit sub-zero values ("-12°" is 18 px) drop the degree sign,
+    like the large layout does when the number gets too wide."""
+    txt = f"{temp}°"
+    return txt if _text_width(txt) <= 16 else f"{temp}"
+
+
 def _layout_small(data: WeatherData, icon: Image.Image,
                   size: int) -> Image.Image:
     img = Image.new("RGB", (size, size), (0, 0, 0))
@@ -578,7 +587,7 @@ def _layout_small(data: WeatherData, icon: Image.Image,
 
     if data.temperature is not None:
         tcol = _temp_color(data.temperature, data.temp_unit)
-        txt = f"{round(data.temperature)}°"
+        txt = _small_temp_text(round(data.temperature))
         w = _text_width(txt)
         _draw_text(d, 16 + max(0, (16 - w) // 2), 5, txt, tcol)
 
@@ -586,7 +595,19 @@ def _layout_small(data: WeatherData, icon: Image.Image,
         segs = [(_fmt(data.high), PAL["hi"]), ("/", PAL["label_dim"]),
                 (_fmt(data.low), PAL["lo"])]
         w = _segments_width(segs)
-        _draw_segments(d, max(0, (size - w) // 2), 17, segs)
+        # _draw_segments leaves 2 px between segments, _segments_width
+        # counts 1 px: the drawn row is len(segs) - 1 px wider.
+        drawn = w + len(segs) - 1
+        if drawn <= size:
+            x = min(max(0, (size - w) // 2), size - drawn)
+            _draw_segments(d, x, 17, segs)
+        else:
+            # e.g. "-28/-31": drop the slash, the hi/lo colors and a
+            # 2 px gap keep the two values apart
+            hi, lo = segs[0], segs[2]
+            w = _text_width(hi[0]) + 2 + _text_width(lo[0])
+            x = _draw_text(d, max(0, (size - w) // 2), 17, hi[0], hi[1])
+            _draw_text(d, x + 1, 17, lo[0], lo[1])
 
     if data.humidity is not None:
         txt = f"{DROP}{round(data.humidity)}%"
