@@ -13,15 +13,18 @@ if TYPE_CHECKING:
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers import selector
 
 from .const import (
     CONF_DISPLAY_MODE,
+    CONF_WHITE_POINT,
     DEFAULT_NAME,
     DISPLAY_MODE_DESIGN,
     DISPLAY_MODE_OPTIONS,
     DOMAIN,
     CONF_MAC,
 )
+from .whitebalance import NEUTRAL, normalize_white_point
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -140,14 +143,24 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            data = dict(user_input)
+            white_point = normalize_white_point(data.pop(CONF_WHITE_POINT, None))
+            if white_point != NEUTRAL:
+                # Only stored when set, so untouched devices keep their options
+                data[CONF_WHITE_POINT] = list(white_point)
+            return self.async_create_entry(title="", data=data)
 
-        current = self.config_entry.options.get(CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN)
+        options = self.config_entry.options
+        current = options.get(CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN)
+        white_point = list(normalize_white_point(options.get(CONF_WHITE_POINT)))
         schema = vol.Schema(
             {
                 vol.Required(CONF_DISPLAY_MODE, default=current): vol.In(
                     DISPLAY_MODE_OPTIONS
-                )
+                ),
+                # The RGB that looks neutral white on this panel. White
+                # (255, 255, 255) leaves all colors unchanged.
+                vol.Optional(CONF_WHITE_POINT, default=white_point): selector.ColorRGBSelector(),
             }
         )
 

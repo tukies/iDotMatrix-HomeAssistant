@@ -21,7 +21,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
-from .const import DOMAIN, CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN, DISPLAY_MODE_TEXT
+from .const import DOMAIN, CONF_DISPLAY_MODE, CONF_WHITE_POINT, DISPLAY_MODE_DESIGN, DISPLAY_MODE_TEXT
 from .client.connectionManager import ConnectionManager
 from bleak.exc import BleakError
 from .client.modules.text import Text
@@ -39,6 +39,7 @@ from .thermostat import ThermostatData, ZoneState, render_thermostat_gif
 from .sun import SunData, render_sun_gif
 from .moon import MoonData, moon_age, render_moon_gif
 from .message import MessageSpec, render_message_gif
+from .whitebalance import apply_to_gif, apply_to_image, normalize_white_point, scale_color
 
 
 from homeassistant.helpers import template
@@ -83,6 +84,9 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         self._store = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY_PREFIX}{entry.entry_id}")
         self._entity_unsubs: list = []  # Entity state change unsubscribe callbacks
         self.display_mode = entry.options.get(CONF_DISPLAY_MODE, DISPLAY_MODE_DESIGN)
+        # Applied to everything the integration renders or colors itself;
+        # user GIF files (display_gif) are sent unchanged.
+        self.white_point = normalize_white_point(entry.options.get(CONF_WHITE_POINT))
         self._svg_error_logged = False
         self._icon_cache: dict[tuple[str, int], Image.Image | None] = {}
         self._mdi_meta: dict[str, str] | None = None
@@ -723,7 +727,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                     text_mode=settings.get("animation_mode", 1),
                     speed=settings.get("speed", 80),
                     text_color_mode=settings.get("color_mode", 1),
-                    text_color=tuple(settings.get("color", (255, 0, 0))),
+                    text_color=self._wb_color(settings.get("color", (255, 0, 0))),
                     text_bg_mode=0,
                     text_bg_color=(0, 0, 0),
                     spacing=settings.get("spacing", 1),
@@ -735,7 +739,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
             # Render Clock (Default fallback)
             # Use self.text_settings for clock config
             # Retrieve color and format
-            c = settings.get("color", [255, 0, 0])
+            c = self._wb_color(settings.get("color", [255, 0, 0]))
             h24 = settings.get("clock_format", "24h") == "24h"
             
             style = settings.get("clock_style", 0)
@@ -757,8 +761,21 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         # Save persistence
         await self.async_save_settings()
 
+    def _wb_color(self, color) -> tuple[int, int, int]:
+        """Apply the device white point to one RGB color."""
+        return scale_color(color, self.white_point)
+
+    def _wb_gif(self, gif_bytes: bytes) -> bytes:
+        """Apply the device white point to a rendered GIF's color tables."""
+        try:
+            return apply_to_gif(gif_bytes, self.white_point)
+        except (ValueError, IndexError):
+            _LOGGER.warning("White balance: could not parse rendered GIF, sending it uncorrected")
+            return gif_bytes
+
     async def _upload_image(self, image, screen_size):
         """Upload changed pixels without clearing DIY mode on every refresh."""
+        image = apply_to_image(image, self.white_point)
         signature = (screen_size, image.tobytes())
         if self._image_mode_active and signature == self._image_signature:
             return True
@@ -1056,6 +1073,8 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         The temp file lives entirely inside the shielded task: if the
         caller is cancelled while waiting for the device lock, an outer
         finally must not delete the file before the upload reads it."""
+        gif_bytes = self._wb_gif(gif_bytes)
+
         async def run():
             self._image_mode_active = False
             self._image_signature = None
@@ -1164,7 +1183,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
         await self.async_stop_message_mode()
         self._image_mode_active = False
         self._image_signature = None
-        result = await self._device_call(FullscreenColor().setMode, *color)
+        result = await self._device_call(FullscreenColor().setMode, *self._wb_color(color))
         if result is False:
             raise HomeAssistantError("Could not display fullscreen color")
         return True
@@ -2359,7 +2378,7 @@ class IDotMatrixCoordinator(DataUpdateCoordinator):
                         now.year, now.month, now.day,
                         now.hour, now.minute, now.second,
                     )
-                    r, g, b = self._clock_color(cfg)
+                    r, g, b = self._wb_color(self._clock_color(cfg))
                     return await Clock().setMode(
                         style=int(face),
                         visibleDate=cfg.get("show_date", True),

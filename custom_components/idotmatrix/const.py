@@ -14,6 +14,8 @@ STORAGE_KEY_PREFIX = "idotmatrix_settings_"
 # New Constants for Display Face
 CONF_DISPLAY_FACE = "display_face"
 CONF_DISPLAY_MODE = "display_mode"
+# RGB that looks neutral white on the panel; (255, 255, 255) = no correction
+CONF_WHITE_POINT = "white_point"
 
 DISPLAY_MODE_TEXT = "text"
 DISPLAY_MODE_DESIGN = "design"

@@ -123,6 +123,21 @@ Pick what the device shows from the device page:
 - **Options**: Display Text Field / Display design from the Card
 - **Tip**: Entity IDs are per-device, e.g., `text.idm_3fb639_display_text`.
 
+### White Balance
+Some panels show pure white with a color cast (often bluish). Under
+**Settings → Devices & Services → iDotMatrix → Configure**, set `white_point`
+to the RGB value that looks neutral white on your panel, e.g.
+`[255, 210, 100]`. Every color the integration sends is then scaled channel
+by channel (`color × white_point / 255`): white becomes the white point,
+black stays black. This covers the rendered faces and dashboards, messages,
+`show_color`, designer faces and the native text/clock colors. Your own GIF
+files from `display_gif` are sent unchanged. The default `[255, 255, 255]`
+changes nothing.
+
+If you previously compensated by hand (e.g. messages with
+`color: [255, 210, 100]`), switch those back to the color you actually
+want, such as `[255, 255, 255]`, or the correction is applied twice.
+
 ### Text Control
 Control the scrolling text on your device using the `Display Text` entity.
 - **Entity**: `text.<device>_display_text`
